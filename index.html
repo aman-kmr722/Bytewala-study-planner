@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByteWala Study Planner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#4c2fd1">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#14181f;--dim:#5b6472;--line:#dde2e8;--go:#147a3d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#181c23;--ink:#f1f4f8;--dim:#9aa4b2;--line:#2b313b;--go:#4ade80;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:16px}
+h1{font-size:1.8rem;margin:8px 0 0}h2{font-size:1.15rem;margin:0 0 10px}
+p{color:var(--dim);margin:4px 0 14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+input,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--card)}
+input{width:100%;margin:4px 0 10px}
+button{cursor:pointer;font-weight:600}
+.main{background:var(--go);border-color:var(--go);color:var(--card);width:100%}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.row span{flex:1;overflow-wrap:anywhere}
+.row input{width:22px;height:22px;margin:0;accent-color:var(--go)}
+.done span{text-decoration:line-through;color:var(--dim)}
+progress{width:100%;height:14px;accent-color:var(--go)}
+h3{font-size:1rem;margin:14px 0 4px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+
+body{background:radial-gradient(circle at 10% 0,#7c5cff33,transparent 40%),radial-gradient(circle at 100% 30%,#22c55e2e,transparent 40%),var(--bg);min-height:100vh}
+header{background:linear-gradient(130deg,#4c2fd1,#0f766e);color:#fff;border-radius:20px;padding:24px 20px;margin-bottom:14px;box-shadow:0 14px 34px #4c2fd140}
+header h1{margin:0;font-size:2rem}header p{color:#e8eaff;margin:4px 0 0}
+section{box-shadow:0 8px 24px #0000001a;border-radius:18px;animation:up .5s both}
+section:nth-of-type(2){animation-delay:.08s}section:nth-of-type(3){animation-delay:.16s}section:nth-of-type(n+4){animation-delay:.24s}
+@keyframes up{from{opacity:0;transform:translateY(18px)}}
+button{transition:transform .15s,box-shadow .15s}button:hover{transform:translateY(-2px);box-shadow:0 6px 14px #0003}button:active{transform:scale(.96)}
+.main{background:linear-gradient(90deg,#5b3df0,#0f766e);border:0;color:#fff}
+input:focus,button:focus-visible{outline:3px solid #7c5cff88}
+.row{border:1px solid var(--line);border-left:6px solid var(--c,#7c5cff);border-radius:12px;padding:10px 12px;margin-top:8px}
+#ring{--v:0;width:130px;height:130px;margin:4px auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--go) calc(var(--v)*1%),var(--line) 0);transition:--v .7s}
+@property --v{syntax:"<number>";inherits:false;initial-value:0}
+#ring b{width:102px;height:102px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.6rem}
+#status{text-align:center}
+.strip{display:flex;height:8px;border-radius:8px;overflow:hidden;margin:4px 0}
+.confetti{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.confetti{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>📚 Study Planner</h1><p>Add your subjects and exam dates. Nearer exams get more time.</p></header>
+<button id="install" class="main" hidden style="margin-bottom:14px">Install app</button>
+
+<section>
+  <h2>1. Add a subject</h2>
+  <form id="form">
+    <label>Exam date<input id="date" type="date" required></label>
+    <button class="main">Add subject</button>
+  </form>
+  <div id="subjects"></div>
+</section>
+
+<section>
+  <h2>2. Study hours per day</h2>
+  <input id="hours" type="number" min="0.5" max="16" step="0.5">
+</section>
+
+<section>
+  <h2>Today</h2>
+  <div id="ring"><b id="pct">0%</b></div>
+  <p id="status"></p>
+  <div id="today"></div>
+</section>
+
+<section>
+  <h2>Next 7 days</h2>
+  <div id="week"></div>
+</section>
+
+<section>
+  <h2>🤖 AI study coach</h2>
+  <p id="aiNote">AI can be wrong. Check answers with your book or teacher.</p>
+  <div id="answer" style="white-space:pre-wrap"></div>
+  <div style="margin-top:12px"><button class="main" id="gemini">Ask in Google Gemini</button>
+  <p id="gemNote">Copies your study plan, then opens Gemini. Paste and send. Age limits apply.</p></div>
+</section>
+
+<section>
+  <h2>⏱️ Focus timer</h2>
+  <div id="clock" style="font-size:3rem;font-weight:800;text-align:center">25:00</div>
+  <div class="tools"><button id="focus">Focus 25 min</button><button id="brk">Break 5 min</button><button id="stop">Stop</button></div>
+</section>
+
+<section>
+  <h2>🔥 <span id="streak">0</span> day streak</h2>
+  <button id="ics">Add plan and exams to calendar</button>
+</section>
+
+<section>
+  <h2>Backup</h2>
+  <p>Your plan is saved only in this browser. Download a backup to keep it safe or move it to another device.</p>
+  <div class="tools">
+    <button id="save">Download backup</button>
+    <button id="load">Restore backup</button>
+    <button id="reset">Clear all</button>
+  </div>
+  <input id="file" type="file" accept=".json" hidden>
+</section>
+<p>Made by ByteWala</p>
+</main>
+
+<script>
+const KEY='bytewala-planner-v1';
+const $=id=>document.getElementById(id);
+const blank=()=>({subjects:[],hours:3,done:{}});
+let data=blank(),canSave=true;
+try{data=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch(e){canSave=false;}
+
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const day=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d;};
+const nice=s=>new Date(s+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+const daysLeft=(exam,from)=>Math.round((new Date(exam+'T12:00')-from)/864e5);
+
+// 30-minute blocks, shared so that nearer exams get more
+function plan(){
+  const credit={},out=[];
+  for(let n=0;n<7;n++){
+    const d=day(n),live=data.subjects.filter(s=>daysLeft(s.date,d)>0);
+    const mins={},total=live.reduce((a,s)=>a+1/daysLeft(s.date,d),0);
+    for(let b=0;live.length&&b<Math.round(data.hours*2);b++){
+      live.forEach(s=>credit[s.id]=(credit[s.id]||0)+1/daysLeft(s.date,d)/total);
+      const pick=live.reduce((a,s)=>credit[s.id]>credit[a.id]?s:a);
+      credit[pick.id]--;mins[pick.id]=(mins[pick.id]||0)+30;
+    }
+    out.push({date:iso(d),tasks:live.filter(s=>mins[s.id]).map(s=>({s,min:mins[s.id]}))});
+  }
+  return out;
+}
+
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){canSave=false;}render();}
+const time=m=>m<60?m+' min':(m/60)+' hr';
+
+let last=-1;
+const color=id=>`hsl(${Math.max(0,data.subjects.findIndex(s=>s.id===id))*137%360} 75% 55%)`;
+function party(){
+  for(let i=0;i<80;i++){const c=el('i','','confetti');c.style.left=Math.random()*100+'vw';c.style.background=`hsl(${Math.random()*360} 90% 60%)`;
+    c.style.animationDelay=Math.random()*.6+'s';document.body.append(c);setTimeout(()=>c.remove(),3000);}
+}
+function strip(tasks){
+  const s=el('div','','strip');tasks.forEach(t=>{const i=el('i');i.style.flex=t.min;i.style.background=color(t.s.id);s.append(i);});return s;
+}
+function render(){
+  streak();
+  $('hours').value=data.hours;
+  $('subjects').replaceChildren(...data.subjects.map(s=>{
+    const row=el('div','','row'),left=daysLeft(s.date,day(0));row.style.setProperty('--c',color(s.id));
+    row.append(el('span',`${s.name}: ${nice(s.date)} (${left>0?left+' days left':left===0?'exam today, all the best!':'exam over'})`));
+    const x=el('button','Remove');x.onclick=()=>{data.subjects=data.subjects.filter(a=>a.id!==s.id);store();};
+    row.append(x);return row;
+  }));
+  const days=plan(),today=days[0];
+  let done=0,all=0;
+  $('today').replaceChildren(...today.tasks.map(t=>{
+    const k=today.date+'|'+t.s.id,row=el('label','','row'+(data.done[k]?' done':''));
+    row.style.setProperty('--c',color(t.s.id));
+    const c=el('input');c.type='checkbox';c.checked=!!data.done[k];
+    c.onchange=()=>{data.done[k]=c.checked;store();};
+    all+=t.min;if(c.checked)done+=t.min;
+    row.append(c,el('span',t.s.name),el('b',time(t.min)));return row;
+  }));
+  const pct=all?Math.round(done/all*100):0;
+  $('ring').style.setProperty('--v',pct);$('pct').textContent=pct+'%';
+  if(pct===100&&last<100&&last>=0)party();last=pct;
+  $('status').textContent=(all?`${time(done||0)} of ${time(all)} done`:'Add a subject with a future exam date to see your plan.')
+    +(canSave?'':' Warning: this browser is not saving your data.');
+  $('week').replaceChildren(...days.slice(1).flatMap(d=>[
+    el('h3',nice(d.date)),
+    strip(d.tasks),
+    el('div',d.tasks.map(t=>`${t.s.name} ${time(t.min)}`).join(', ')||'No study planned')
+  ]));
+}
+
+$('date').min=iso(day(1));
+
+// AI: Chrome's on-device model, otherwise a prompt to copy
+const context=()=>`You are a helpful study coach. My subjects and exam dates: ${data.subjects.map(s=>s.name+' on '+s.date).join(', ')||'none added'}. I study ${data.hours} hours a day. Today is ${iso(day(0))}. Give short, practical advice. Make me a revision strategy.`;
+// Google Gemini app: the student uses their own account, no API key
+try{localStorage.removeItem('bytewala-openrouter-key');}catch(e){}
+$('gemini').onclick=()=>{
+  const prompt=context();
+  const copied=navigator.clipboard?navigator.clipboard.writeText(prompt):Promise.reject();
+  copied.then(()=>$('gemNote').textContent='Copied. Paste it into Gemini and send.',
+    ()=>$('answer').textContent='Copy this into Gemini:\n\n'+prompt);
+  window.open('https://gemini.google.com/app','_blank','noopener');
+};
+
+// focus timer
+let timer;
+const show=s=>$('clock').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+function start(min){
+  clearInterval(timer);const end=Date.now()+min*6e4;show(min*60);
+  timer=setInterval(()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));show(s);
+    if(!s){clearInterval(timer);party();$('clock').textContent="Time's up!";}},250);
+}
+$('focus').onclick=()=>start(25);$('brk').onclick=()=>start(5);
+$('stop').onclick=()=>{clearInterval(timer);show(1500);};
+
+// streak: days in a row with a ticked task
+function streak(){
+  const days=new Set(Object.keys(data.done).filter(k=>data.done[k]).map(k=>k.split('|')[0]));
+  let n=days.has(iso(day(0)))?0:1,c=0;while(days.has(iso(day(-n)))){c++;n++;}
+  $('streak').textContent=c;
+}
+
+// calendar file
+$('ics').onclick=()=>{
+  const esc=s=>s.replace(/[\\;,]/g,'\\$&');
+  const stamp=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+  const event=(date,title,id)=>['BEGIN:VEVENT','UID:'+id+'@bytewala','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date.replace(/-/g,''),'SUMMARY:'+esc(title),'END:VEVENT'];
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ByteWala//Planner//EN',
+    ...data.subjects.flatMap(s=>event(s.date,s.name+' exam','exam-'+s.id)),
+    ...plan().flatMap(d=>d.tasks.flatMap(t=>event(d.date,`Study ${t.s.name} (${time(t.min)})`,d.date+t.s.id))),'END:VCALENDAR'];
+  const a=el('a');a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar'}));a.download='study-plan.ics';a.click();
+};
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  let n=1;while(data.subjects.some(s=>s.name==='Subject '+n))n++;
+  const name='Subject '+n;
+  data.subjects.push({id:Date.now().toString(36),name,date:$('date').value});
+  e.target.reset();store();
+};
+$('hours').onchange=e=>{data.hours=Math.min(16,Math.max(.5,Number(e.target.value)||3));store();};
+$('save').onclick=()=>{
+  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='study-plan-backup.json';a.click();
+};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(d.subjects)||!d.subjects.every(s=>s.id&&s.name&&s.date))throw 0;
+    data=Object.assign(blank(),d);store();
+  }catch(err){alert('This is not a valid planner backup.');}
+  e.target.value='';
+};
+$('reset').onclick=()=>{if(confirm('Delete all subjects and progress?')){data=blank();$('keyDel').onclick();store();}};
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let ask;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false;});
+$('install').onclick=()=>{ask.prompt();$('install').hidden=true;};
+</script>
+</body>
+</html>
